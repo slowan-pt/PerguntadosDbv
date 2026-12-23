@@ -62,3 +62,11 @@ No Windows com JDK 21, Android SDK 36 e Build Tools 35.0.0, defina ANDROID_HOME 
 - Com playwright-core e Microsoft Edge instalados, execute node verifyDefault.cjs para verificar a seleção de assuntos e a rolagem, e node verifyShared.cjs para testar a soma entre dois navegadores, importação de partidas antigas, reenvio sem duplicação e exclusão de visitantes em um banco SQLite temporário.
 
 Os créditos e licenças das imagens de nós estão em [site/creditos.html](site/creditos.html).
+
+## Publicação nas lojas (Play e App Store)
+
+Versão única em `version.json`: subir `versionName`/`versionCode` na main dispara os dois fluxos.
+
+- **Google Play** (GitHub Actions, `.github/workflows/android-play.yml`): build do site do clube, AAB assinado via `scripts/build-aab.sh` (aapt2 + d8 + bundletool, sem Gradle; projeto Gradle equivalente em `android/`) e publicação em produção 100% pela Play Developer API. Secrets no GitHub: `DBV_ROSTER_B64`, `NOMES_COMPOSTOS_B64`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Package: `br.fonseca.perguntadosdbv`. A chave de upload nunca entra no repo.
+- **App Store** (Codemagic, `codemagic.yaml`, só iOS no Mac do plano grátis): build do site, cópia para `ios/www`, assinatura automática pela integração App Store Connect, IPA e submissão com lançamento após aprovação. Grupo de variáveis `perguntados_dbv` com `DBV_ROSTER_B64` e `NOMES_COMPOSTOS_B64` (Secure). Bundle id: `br.fonseca.perguntadosdbv`.
+- Textos de ficha, classificação, privacidade e checklist da primeira publicação: `docs/lojas.md`. Página de privacidade: `site/privacidade.html` (publicada junto com o site).
