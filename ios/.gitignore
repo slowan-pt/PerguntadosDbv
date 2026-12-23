@@ -1,0 +1,12 @@
+# www/ é gerado no build (cópia de ../site, com a lista do clube embutida).
+# Nunca commitar: contém nomes dos membros.
+www/*
+!www/.gitkeep
+
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
