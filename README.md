@@ -1,24 +1,55 @@
 # Perguntados DBV
 
-Jogo de perguntas do Clube Fonseca para navegador e Android. Inclui seis classes, Bíblia e ideais, bandeiras, nós e uniforme, com partidas individuais, modo infinito e duelos.
+Jogo de perguntas do Clube Fonseca para navegador e Android. O objetivo é incentivar os garotos a aprender o conteúdo do jogo: seis classes, Bíblia e ideais, bandeiras, Campori (provas P1–P6 e Cross), nós e uniforme de encaixar peças, com partidas individuais, modo infinito e duelos.
 
 ## Executar localmente
 
-Use Node.js 22 ou mais recente. Na raiz do projeto, execute na ordem abaixo.
+Use Node.js 22 ou mais recente. O build exige a lista do clube **ou** a versão pública explícita — sem um dos dois ele para com erro, para ninguém publicar a versão de visitante por engano.
 
 ```sh
-node build.cjs
-node modern.cjs
+# Versão pública, sem cadastro (nomes locais):
+DBV_PUBLIC=1 node build.cjs && node modern.cjs
+# Versão do clube (lista privada fora do repositório):
+DBV_ROSTER=/caminho/lista.md node build.cjs && node modern.cjs
 npx --yes serve site
 ```
 
-Abra o endereço local indicado no terminal. A versão pública do código funciona sem cadastro com nomes locais. O progresso individual é salvo no navegador. Os recursos online dependem do serviço do clube.
+No PowerShell, defina a variável antes: `$env:DBV_PUBLIC='1'` ou `$env:DBV_ROSTER='C:\caminho\lista.md'`. Abra o endereço local indicado no terminal. O progresso individual é salvo no navegador. Os recursos online dependem do serviço do clube.
+
+## Publicar (um comando)
+
+No PC do clube, com a lista em `Downloads\prompt-codex-perguntados-dbv.md` (ou informe `-Roster`):
+
+```powershell
+.\deploy.ps1
+```
+
+Em Linux/macOS: `DBV_ROSTER=/caminho/lista.md ./deploy.sh`. O script compila na ordem certa, roda as verificações e publica com `wrangler pages deploy` no projeto Cloudflare Pages `perguntados-dbv-dsa` (site em https://perguntados-dbv-dsa.pages.dev/), incluindo as funções de `functions/api`. É preciso estar logado no Wrangler (`npx wrangler login`) na conta dona do projeto. O CI do GitHub compila só a versão pública e roda as verificações a cada push; ele **não** publica o site do clube, porque a lista não fica no repositório.
 
 ## Configuração opcional
 
-Para uma instância própria no Cloudflare Pages, copie wrangler.example.jsonc para wrangler.jsonc e configure o banco D1 vinculado como DB. Aplique schema.sql e duel.sql em um banco novo. As funções ficam em functions/api. Ajuste o domínio do site em android/MainActivity.java. O ranking é aberto e a seleção do nome não autentica a identidade. Mantenha a ordem original dos cadastros, pois a posição no arquivo identifica o jogador no banco.
+Para uma instância própria no Cloudflare Pages, copie wrangler.example.jsonc para wrangler.jsonc e configure o banco D1 vinculado como DB. Aplique schema.sql e duel.sql em um banco novo. As funções ficam em functions/api. Ajuste o domínio do site em android/MainActivity.java.
 
 A lista do clube, os links de acesso e as credenciais não fazem parte deste repositório. DBV_PUBLIC=1 força a compilação sem cadastro. Para uma instalação autorizada, DBV_ROSTER indica o arquivo Markdown privado usado pelo importador de build.cjs. O segundo bloco JSON contém os campos nome, unidade e funcao. O arquivo local .nomes-compostos aceita um nome por linha. Apenas os nomes de exibição e a unidade ficam disponíveis sem acesso ao clube na versão compilada.
+
+**Não reordene a lista.** O jogador é identificado pela posição (0–45) no arquivo; reordenar, inserir ou remover alguém no meio remapa o histórico de ranking e duelos para outra pessoa. Acrescente gente nova só no fim, ou migre o banco junto.
+
+## Ranking: tetos e moderação
+
+O ranking é aberto e a seleção do nome não autentica a identidade — é um sistema de honra para incentivar o estudo, não uma competição oficial. Para ninguém estragar a brincadeira, o servidor impõe tetos:
+
+- até **300 perguntas por envio** (o cliente fatia partidas do modo infinito maiores que isso, sem perder pontos);
+- até **600 perguntas por jogador em 24h** e **60 envios por hora** — acima disso a API responde 429 e o aparelho guarda os pontos na fila para enviar depois, sem travar;
+- duelos gravam com o mesmo teto diário (duelo acima do teto joga normalmente, só não soma no ranking).
+
+Para apagar uma partida poluída, defina o segredo `ADMIN_TOKEN` no projeto Pages (painel do Cloudflare → Settings → Environment variables, ou `npx wrangler pages secret put ADMIN_TOKEN --project-name perguntados-dbv-dsa`) e chame:
+
+```sh
+curl -X DELETE -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  "https://perguntados-dbv-dsa.pages.dev/api/ranking?id=<id-da-partida>"
+```
+
+O total do jogador é descontado automaticamente. Alternativa pelo console D1: `DELETE FROM games WHERE id='<id-da-partida>';` (o mesmo desconto acontece). Para achar o id, consulte `SELECT * FROM games ORDER BY created DESC;` no console D1.
 
 ## Android
 
@@ -26,5 +57,8 @@ No Windows com JDK 21, Android SDK 36 e Build Tools 35.0.0, defina ANDROID_HOME 
 
 ## Testes e créditos
 
-Com playwright-core e Microsoft Edge instalados, execute node verifyDefault.cjs para verificar a seleção de assuntos e a rolagem. Os créditos e licenças das imagens de nós estão em [site/creditos.html](site/creditos.html).
-Com Node.js 24, execute node verifyShared.cjs para testar a soma entre dois navegadores, importação de partidas antigas, reenvio sem duplicação e exclusão de visitantes em um banco SQLite temporário.
+- `node verifyQuestions.cjs` — contagem por categoria, alternativas válidas, duplicadas e o tamanho do baralho do duelo.
+- `node verifyRanking.cjs` — API de ranking e teto do duelo com D1 mockado (envio normal, n absurdo, teto diário, moderação com/sem token).
+- Com playwright-core e Microsoft Edge instalados, execute node verifyDefault.cjs para verificar a seleção de assuntos e a rolagem, e node verifyShared.cjs para testar a soma entre dois navegadores, importação de partidas antigas, reenvio sem duplicação e exclusão de visitantes em um banco SQLite temporário.
+
+Os créditos e licenças das imagens de nós estão em [site/creditos.html](site/creditos.html).
