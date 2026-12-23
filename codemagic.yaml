@@ -1,0 +1,94 @@
+# Perguntados DBV — publicação iOS (App Store) via Codemagic.
+# Padrão ClubePlus: nuvem, grátis, menor trabalho. Só iOS roda aqui
+# (Mac M2 do plano grátis, teto compartilhado com o ClubePlus);
+# Android e site têm fluxo próprio fora daqui.
+#
+# Gatilho: push na main que mude version.json (subida de versão).
+# Push sem mexer em version.json não gasta build (changeset abaixo).
+# Obs.: o Codemagic sempre inclui o próprio codemagic.yaml no changeset,
+# então o primeiro push deste arquivo já dispara o primeiro build.
+#
+# Antes do primeiro build (uma vez só):
+# 1. Criar o app no App Store Connect (nome "Perguntados DBV",
+#    bundle id br.fonseca.perguntadosdbv) — sem isso não há para onde subir.
+# 2. Adicionar este repositório no Codemagic (ele lê este arquivo da raiz).
+# 3. Trocar o placeholder em integrations.app_store_connect pelo nome
+#    EXATO da integração App Store Connect já cadastrada na conta
+#    (a mesma do ClubePlus, se for a mesma conta Apple). Se não existir,
+#    criar em Team settings > Integrations > Developer Portal.
+# 4. Criar o grupo de variáveis "perguntados_dbv" com os secrets:
+#      DBV_ROSTER_B64       arquivo privado da lista do clube, em base64
+#      NOMES_COMPOSTOS_B64  arquivo .nomes-compostos, em base64
+#    (marcar os dois como Secure; nunca commitar os valores)
+workflows:
+  ios-app-store:
+    name: iOS App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      # TROCAR: nome da integração App Store Connect no Codemagic.
+      app_store_connect: TROCAR_PELO_NOME_DA_INTEGRACAO_ASC
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - version.json
+    environment:
+      groups:
+        - perguntados_dbv
+      vars:
+        BUNDLE_ID: br.fonseca.perguntadosdbv
+        XCODE_PROJECT: ios/PerguntadosDBV.xcodeproj
+        XCODE_SCHEME: PerguntadosDBV
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Build do site com a lista do clube (secrets)
+        script: |
+          set -e
+          if [ -z "$DBV_ROSTER_B64" ] || [ -z "$NOMES_COMPOSTOS_B64" ]; then
+            echo "Faltam DBV_ROSTER_B64 e/ou NOMES_COMPOSTOS_B64 no grupo perguntados_dbv"
+            exit 1
+          fi
+          python3 -c "import base64,os; open('/tmp/dbv-roster.md','wb').write(base64.b64decode(os.environ['DBV_ROSTER_B64']))"
+          python3 -c "import base64,os; open('.nomes-compostos','wb').write(base64.b64decode(os.environ['NOMES_COMPOSTOS_B64']))"
+          DBV_ROSTER=/tmp/dbv-roster.md node build.cjs
+          node modern.cjs
+          rm -f /tmp/dbv-roster.md
+          test -s site/index.html
+      - name: Copiar site para ios/www (sem service worker)
+        script: |
+          set -e
+          rm -rf ios/www
+          mkdir -p ios/www
+          rsync -a --exclude sw.js --exclude _routes.json site/ ios/www/
+          test -s ios/www/index.html
+          test ! -e ios/www/sw.js
+      - name: Assinatura automática via integração App Store Connect
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Build do IPA
+        script: |
+          set -e
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: true
+        # Lança sozinho assim que a Apple aprovar.
+        release_type: AFTER_APPROVAL
+        cancel_previous_submissions: true
