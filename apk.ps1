@@ -14,10 +14,10 @@ Copy-Item site/* android/assets -Recurse -Force -ErrorAction Stop
 Push-Location android
 try{
  (Get-Content assets/index.html -Raw).Replace("if('serviceWorker' in navigator","if(false") | Set-Content assets/index.html
- Invoke-BuildStep javac -encoding UTF-8 -source 8 -target 8 -classpath $lib -d classes MainActivity.java
+ Invoke-BuildStep javac -encoding UTF-8 -source 17 -target 17 -classpath $lib -d classes app/src/main/java/br/fonseca/perguntadosdbv/MainActivity.java
  Invoke-BuildStep jar cf code.jar -C classes .
  Invoke-BuildStep "$bt/d8.bat" --min-api 26 --lib $lib --output dex code.jar
- Invoke-BuildStep "$bt/aapt.exe" package -f -M AndroidManifest.xml -S res -A assets -I $lib -F base.apk
+ Invoke-BuildStep "$bt/aapt.exe" package -f -M app/src/main/AndroidManifest.xml -S app/src/main/res -A assets -I $lib -F base.apk
  Invoke-BuildStep jar uf base.apk -C dex classes.dex
  Invoke-BuildStep "$bt/zipalign.exe" -f 4 base.apk aligned.apk
  Invoke-BuildStep "$bt/apksigner.bat" sign --ks $store --ks-pass "file:$pass" --out ../Perguntados-DBV.apk aligned.apk
