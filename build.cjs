@@ -1,7 +1,8 @@
 const fs=require('fs'),read=p=>fs.readFileSync(p,'utf8').trim().replaceAll('\r',''),write=(p,s)=>fs.writeFileSync(p,s)
-const source=process.env.DBV_ROSTER||process.env.USERPROFILE+'/Downloads/prompt-codex-perguntados-dbv.md'
+const source=process.env.DBV_ROSTER||(process.env.USERPROFILE?process.env.USERPROFILE+'/Downloads/prompt-codex-perguntados-dbv.md':'')
 let directory=[]
-if(fs.existsSync(source)&&!process.env.DBV_PUBLIC){
+if(!process.env.DBV_PUBLIC&&(!source||!fs.existsSync(source)))throw Error('Lista do clube não encontrada. Defina DBV_ROSTER apontando para o arquivo privado da lista, ou DBV_PUBLIC=1 para compilar a versão pública sem cadastro.')
+if(!process.env.DBV_PUBLIC){
 const doc=read(source)
 const original=JSON.parse(doc.split('```json')[2].split('```')[0])
 const roster=original.map(x=>({name:x.nome.split(' ')[0]+' '+x.nome.split(' ').at(-1),role:x.funcao,unit:['Leões','Águia Dourada','Sempre Viva','Amor Perfeito','Diretoria e Apoio'].indexOf(x.unidade)}))
@@ -10,11 +11,12 @@ const doubleNames=fs.existsSync('.nomes-compostos')?read('.nomes-compostos').spl
 directory=original.map((p,i)=>({name:doubleNames.find(n=>(p.nome.trim()+' ').startsWith(n+' '))||p.nome.trim().split(/\s+/)[0],unit:roster[i].unit}))
 }
 let s=read('base.html')
-const bank=JSON.parse(s.split('const bank=')[1].split('\n')[0]).filter((x,i)=>i<108||[123,124,125,127,128,129].includes(i))
-for(const x of bank)if(x[0]==='Campori'){x[0]='Bandeiras';x[1]='cerimonial';x[2]=x[2].replace(/^Porta 6.*?: /,'');x[2]=x[2][0].toUpperCase()+x[2].slice(1)}
+const bank=JSON.parse(s.split('const bank=')[1].split('\n')[0])
+bank.forEach((x,i)=>{if([123,124,125,127,128,129].includes(i))x[0]='CamporiBandeiras'})
+for(const x of bank)if(x[0]==='CamporiBandeiras'){x[0]='Bandeiras';x[1]='cerimonial';x[2]=x[2].replace(/^Porta 6.*?: /,'');x[2]=x[2][0].toUpperCase()+x[2].slice(1)}
 s=s.slice(0,s.indexOf('const bank='))+'const bank='+JSON.stringify(bank)+'\n'+s.slice(s.indexOf('const extra='))
-s=s.slice(0,s.indexOf('P1 •'))+"`.trim()\nextra.split('\\n').forEach(line=>bank.push(['Bandeiras','manual',...line.split('|')]))\n"+read('study.js')+'\n'+s.slice(s.indexOf('const flags='))
-s=s.replaceAll('fonseca-','fonsecaV3-').replace("'mastros','encaixe','prova'","'mastros','encaixe','estudo'")
+s=s.slice(0,s.indexOf('Qual nó une duas cordas de mesmo diâmetro no exercício básico?'))+"`.trim()\nextra.split('\\n').forEach((line,i)=>bank.push([i<18?'Bandeiras':'Campori','manual',...line.split('|')]))\n"+read('study.js')+'\n'+s.slice(s.indexOf('const flags='))
+s=s.replaceAll('fonseca-','fonsecaV3-').replace("'mastros','encaixe','prova'","'mastros','encaixe','prova','estudo'")
 .replace('Treino para as provas','Perguntados DBV').replace('Barretos · 15 de janeiro de 2027','Clube Fonseca · DSA').replace('<div class="medal">?</div></div>\'+','</div>\'+picker()+')
 .replace("function play(){","function play(){if(roster.length&&!profile){alert('Escolha seu nome na unidade.');return}tab=0;")
 .replace('game={cat,qty','game={person:profile||guest(),bots:rivals(),base:units.map(()=>Math.floor(Math.random()*60)),cat,qty')
