@@ -1,0 +1,11 @@
+{
+  "name": "perguntados-dbv",
+  "private": true,
+  "description": "Perguntados DBV — jogo de perguntas do Clube Fonseca (web/PWA e Android)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.cjs && node modern.cjs",
+    "verify": "node verifyQuestions.cjs && node verifyRanking.cjs",
+    "deploy": "powershell -ExecutionPolicy Bypass -File ./deploy.ps1"
+  }
+}
