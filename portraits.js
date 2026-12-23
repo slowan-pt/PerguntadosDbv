@@ -28,7 +28,7 @@ function portrait(key){
 }
 function localPlayers(){return read('localPlayers'+unit,[])}
 function localPicker(){
- return '<form class="nickname" onsubmit="chooseLocal(this.elements.nick.value);return false"><input name="nick" required maxlength="24" pattern=".*\\S.*" aria-label="Nome do jogador" placeholder="Seu nome ou apelido" autocomplete="off"><button>Continuar ›</button></form><div class="names">'+localPlayers().map((name,i)=>btn(esc(name),'chooseLocal(localPlayers()['+i+'])')).join('')+btn('Visitante','selectPerson(-1)')+'</div><p>Os nomes ficam neste aparelho. Para escolher seu nome no ranking do clube, use o link do clube.</p><details><summary>Entrar com o link do clube</summary><form class="nickname" onsubmit="enterClub(this.elements.link.value);return false"><input type="password" name="link" autocomplete="off" placeholder="Cole o link do clube" required><button>Entrar</button></form></details>'
+ return '<form class="nickname" onsubmit="chooseLocal(this.elements.nick.value);return false"><input name="nick" required maxlength="24" pattern=".*\\S.*" aria-label="Nome do jogador" placeholder="Seu nome ou apelido" autocomplete="off"><button>Continuar ›</button></form><div class="names">'+localPlayers().map((name,i)=>btn(esc(name),'chooseLocal(localPlayers()['+i+'])')).join('')+btn('Visitante','selectPerson(-1)')+'</div><p>Os nomes ficam neste aparelho.</p>'
 }
 function chooseLocal(value){
  const name=value.trim()
@@ -48,13 +48,6 @@ function topicMenu(){
  const topics=cats.filter(c=>c!=='Todas'&&!classes.includes(c)).sort((a,b)=>a.localeCompare(b,'pt-BR'))
  return '<div class="topics"><h3>Assunto</h3>'+option('Todas')+'<h4>Classes</h4><div>'+classes.map(option).join('')+'</div><h4>Temas de estudo</h4><div>'+topics.map(option).join('')+'</div></div>'
 }
-function enterClub(value){
- const root='https://perguntados-dbv-dsa.pages.dev/#'
- if(!value.trim().startsWith(root)||!value.trim().slice(root.length)){alert('Cole o link completo do clube.');return}
- location.hash=value.trim().slice(root.length)
- location.reload()
-}
-
 function nextPortrait(){
  let bag=read('portraitBag',[])
  if(!bag.length)bag=shuffle([...avatarIds])

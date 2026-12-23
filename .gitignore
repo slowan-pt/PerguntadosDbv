@@ -26,3 +26,4 @@ android/*
 !/verifyDefault.cjs
 !/wrangler.example.jsonc
 !/rounds.js
+!/verifyShared.cjs

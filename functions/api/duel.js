@@ -6,12 +6,11 @@ export async function onRequestPost({request,env}){
  const db=env.DB,now=Date.now()
  if(!request.headers.get('Content-Type')?.startsWith('application/json')||Number(request.headers.get('content-length'))>1024)return fail('Dados inválidos')
  const {op,code,key,id,to,n,round,choice}=await request.json().catch(()=>null)||{}
- const club=!!env.CLUB_TOKEN&&request.headers.get('Authorization')==='Bearer '+env.CLUB_TOKEN.trim()
  const valid=i=>Number.isInteger(i)&&i>=0&&i<46
- const me=club&&valid(id)?id:null
+ const me=valid(id)?id:null
  if(!/^[a-f0-9-]{36}$/.test(key))return fail('Identificação inválida')
  if(op==='inbox'){
-  if(me===null)return fail('Abra o link do clube')
+  if(me===null)return fail('Selecione seu nome')
   const {results}=await db.prepare("SELECT code,json_extract(state,'$.p[0].id') AS host,json_extract(state,'$.n') AS n FROM duels WHERE target=? AND expires>? ORDER BY expires DESC LIMIT 8").bind(me,now).all()
   return res({invites:results})
  }
@@ -36,7 +35,7 @@ export async function onRequestPost({request,env}){
   let side=s.p.findIndex(x=>x.key===key)
   if(op==='join'&&side<0){
    if(s.start)return fail('Sala já ocupada')
-   if(s.target!=null&&s.target!==me)return fail('Este convite é pessoal. Entre com seu nome pelo link do clube.')
+   if(s.target!=null&&s.target!==me)return fail('Este convite é pessoal. Selecione o nome convidado.')
    if(me!==null&&me===s.p[0].id)return fail('Escolha um jogador diferente')
    side=1;s.p.push(player(key,me));s.start=t+4800;s.end=s.start+25000
   }
@@ -68,7 +67,7 @@ export async function onRequestPost({request,env}){
    const inserts=s.p.filter(a=>a.id!==null).map(a=>db.prepare('INSERT OR IGNORE INTO games(id,player,points,ok,n) VALUES(?,?,?,?,?)').bind(a.uuid,a.id,a.points,a.ok,s.n))
    if(inserts.length)await db.batch(inserts)
   }
-  return res({side,code,n:s.n,index:s.index,start:s.start,end:s.end,done:s.done,card:s.start?s.deck[s.index]:null,p:s.p.map((a,i)=>({id:club?a.id:null,points:a.points,ok:a.ok,ready:a.answer!==null,answer:i===side?a.answer:null}))})
+  return res({side,code,n:s.n,index:s.index,start:s.start,end:s.end,done:s.done,card:s.start?s.deck[s.index]:null,p:s.p.map((a,i)=>({id:a.id,points:a.points,ok:a.ok,ready:a.answer!==null,answer:i===side?a.answer:null}))})
  }
  return fail('Tente novamente',409)
 }

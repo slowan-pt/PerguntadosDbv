@@ -60,3 +60,4 @@ body.uniformQ h1.ask{grid-template-columns:1fr 52px;font-size:15px}.uniformQ .as
 header:has(#endInfinite) strong{display:none}
 @media(max-height:680px){body.playing h1.ask{font-size:15px}.playing .knotZoom .knot{height:20dvh}.ask img{height:12dvh}.ask span{padding:7px}}
 @media(max-height:700px){body.uniformQ h1.ask{margin:1px 0 3px;font-size:14px;grid-template-columns:1fr 40px}.uniformQ .ask img{height:41px}.uniformQ .ask span{padding:4px}.uniformQ #panel{margin:4px 0}}
+.setup #sharedScore{color:#ffef94;font-weight:800;margin:8px 0 12px}

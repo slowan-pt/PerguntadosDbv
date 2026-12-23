@@ -22,11 +22,12 @@ function home(){
 function selectUnit(i){
  unit=i;page('players','2 / 3')
  const list=directory.map((p,j)=>p.unit===unit?btn(esc(p.name),'selectPerson('+j+')',profile?.name===p.name&&profile?.unit===unit?'selected':''):'').join('')
- ui.innerHTML='<small>'+badges[i]+' '+units[i]+'</small><h1>Quem vai jogar?</h1>'+(list?'<div class="names">'+list+'</div>'+(roster.length?'<p>Seus pontos e acertos entram no ranking do clube.</p>':'<p>Ranking neste aparelho</p><details><summary>Visitante ou acesso ao ranking do clube</summary>'+localPicker()+'</details>'):localPicker())+btn('← Outra unidade','home()')
+ ui.innerHTML='<small>'+badges[i]+' '+units[i]+'</small><h1>Quem vai jogar?</h1>'+(list?'<div class="names">'+list+'</div>'+'<p>Escolha seu nome para somar pontos no ranking compartilhado.</p>'+btn('Visitante','selectPerson(-1)'):localPicker())+btn('← Outra unidade','home()')
 }
 function selectPerson(i,name){
  cat='Todas'
  profile=directory[i]||(name?{name,unit}:guest());save('profile',profile)
+ if(directory[i])importSoloScores(i)
  if(pendingPin){const pin=pendingPin;pendingPin=null;history.replaceState(null,'',location.pathname);challenge(pin)}else setup()
 }
 function setup(){
@@ -34,7 +35,8 @@ function setup(){
  const saved=savedRound()
  ui.innerHTML='<small>'+badges[unit]+' '+esc(profile.name)+'</small><h1>Monte sua partida</h1><div id="inbox"></div>'+
  (saved?.person.name===profile.name&&saved.person.unit===unit?btn('Continuar partida salva','resume()','primary'):'')+
- playerStats(saved)+topicMenu()+'<h3>Quantas perguntas?</h3><div class="chips">'+[5,10,20,30,0].map(n=>btn(n||'∞','setQty('+n+')',qty===n?'sel':'')).join('')+'</div>'+'<div class="playModes">'+btn('▶ Jogar sozinho','launch()','primary')+btn('⚡ Desafiar amigos','challenge()','fight')+'</div>'+btn('← Trocar jogador','selectUnit(unit)')
+ (myId()>=0?'<p id="sharedScore" role="status"></p>':'')+playerStats(saved)+topicMenu()+'<h3>Quantas perguntas?</h3><div class="chips">'+[5,10,20,30,0].map(n=>btn(n||'∞','setQty('+n+')',qty===n?'sel':'')).join('')+'</div>'+'<div class="playModes">'+btn('▶ Jogar sozinho','launch()','primary')+btn('⚡ Desafiar amigos','challenge()','fight')+'</div>'+btn('← Trocar jogador','selectUnit(unit)')
+ if(myId()>=0){redrawClub();syncClub()}
  inbox()
 }
 function guideDown(target){
@@ -84,10 +86,6 @@ function solo(){
 }
 async function api(op,data={},tries=0){try{
  const headers={'Content-Type':'application/json'}
- if(roster.length){
- const raw=new TextEncoder().encode('ranking-v1:'+read('access',''))
- headers.Authorization='Bearer '+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),v=>v.toString(16).padStart(2,'0')).join('')
- }
  const t=Date.now(),r=await fetch('/api/duel',{method:'POST',headers,body:JSON.stringify({op,id:myId(),key:device,...data}),signal:AbortSignal.timeout(9000)})
  if(r.status>=500)throw new TypeError('Servidor indisponível');const x=await r.json()
  if(!r.ok)throw Error(x.error||'Não foi possível entrar.')

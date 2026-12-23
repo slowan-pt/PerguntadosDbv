@@ -1,6 +1,6 @@
-const fs=require('fs'),crypto=require('crypto'),read=p=>fs.readFileSync(p,'utf8').trim().replaceAll('\r',''),write=(p,s)=>fs.writeFileSync(p,s)
+const fs=require('fs'),read=p=>fs.readFileSync(p,'utf8').trim().replaceAll('\r',''),write=(p,s)=>fs.writeFileSync(p,s)
 const source=process.env.DBV_ROSTER||process.env.USERPROFILE+'/Downloads/prompt-codex-perguntados-dbv.md'
-let payload='',directory=[]
+let directory=[]
 if(fs.existsSync(source)&&!process.env.DBV_PUBLIC){
 const doc=read(source)
 const original=JSON.parse(doc.split('```json')[2].split('```')[0])
@@ -8,9 +8,6 @@ const roster=original.map(x=>({name:x.nome.split(' ')[0]+' '+x.nome.split(' ').a
 if(roster.length!==46||roster.some(x=>x.unit<0))throw Error('lista')
 const doubleNames=fs.existsSync('.nomes-compostos')?read('.nomes-compostos').split('\n'):[]
 directory=original.map((p,i)=>({name:doubleNames.find(n=>(p.nome.trim()+' ').startsWith(n+' '))||p.nome.trim().split(/\s+/)[0],unit:roster[i].unit}))
-if(!fs.existsSync('.access'))write('.access',crypto.randomBytes(32).toString('base64'))
-const key=read('.access'),iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',Buffer.from(key,'base64'),iv)
-payload=Buffer.concat([iv,cipher.update(JSON.stringify(roster)),cipher.final(),cipher.getAuthTag()]).toString('base64')
 }
 let s=read('base.html')
 const bank=JSON.parse(s.split('const bank=')[1].split('\n')[0]).filter((x,i)=>i<108||[123,124,125,127,128,129].includes(i))
@@ -32,7 +29,7 @@ s=s.replaceAll('fonseca-','fonsecaV3-').replace("'mastros','encaixe','prova'","'
 .replace("function finish(){","function finish(){document.querySelectorAll('.live').forEach(e=>e.remove());")
 .replace("function change(){","function change(){document.querySelectorAll('.live').forEach(e=>e.remove());")
 .replace('function general(){','function general(){')
-.replace("home()</script>",read('rank.js').replace('ENCRYPTEDDATA',payload).replace('/*DIRECTORY*/[]',JSON.stringify(directory))+"\nunlock();if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')\n</script>")
+.replace("home()</script>",read('rank.js').replace('/*DIRECTORY*/[]',JSON.stringify(directory))+"\nunlock();if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js')\n</script>")
 .replace('p><details><summary>Ranking neste aparelho', 'p><details hidden><summary>Ranking neste aparelho')
 .replace('</style>',read('extra.css')+'</style><meta name="theme-color" content="#065844"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="192.png">')
 .replace("if(g.answered){$('tip')","if(g.answered){$('tip')")

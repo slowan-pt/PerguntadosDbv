@@ -1,32 +1,11 @@
 const units=['Leões','Águia Dourada','Sempre Viva','Amor Perfeito','Diretoria e Apoio']
 const badges=['🦁','🦅','🌸','💜','⭐']
 const directory=/*DIRECTORY*/[]
-let roster=[],profile=read('profile',null),unit=profile?.unit??0,tab=0,installPrompt
+let roster=directory,profile=read('profile',null),unit=profile?.unit??0,tab=0,installPrompt
 const guest=()=>({name:'Visitante',unit})
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-async function unlock(){
- const token=location.hash.slice(1)||read('access','')
- if(token){
- try{
- const bytes=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0))
- const key=await crypto.subtle.importKey('raw',bytes(token),{name:'AES-GCM'},false,['decrypt'])
- const data=bytes('ENCRYPTEDDATA')
- roster=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12))))
- if(directory.length){
- const rename=p=>{
- if(!p)return
- const id=roster.findIndex(r=>r.name===p.name&&r.unit===p.unit)
- if(id>=0)p.name=directory[id].name
- }
- rename(profile);save('profile',profile)
- const h=read('history',[]);h.forEach(rename);save('history',h)
- const old=read('save',null);if(old){rename(old.person);save('save',old)}
- roster=directory
- }
- save('access',token)
- if(location.hash)history.replaceState(null,'',location.pathname)
- }catch{}
- }
+function unlock(){
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  home();if(pending().length)syncClub()
 }
 function chooseUnit(u){unit=u;profile=null;save('profile',null);home()}
