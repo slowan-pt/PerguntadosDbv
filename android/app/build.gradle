@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.application'
+}
+
+import groovy.json.JsonSlurper
+
+def versao = new JsonSlurper().parse(rootProject.file('../version.json'))
+def siteDir = rootProject.file('../site')
+def assetsGerados = layout.buildDirectory.dir('generated/siteAssets')
+
+// Copia o site já buildado (node build.cjs + node modern.cjs) para os
+// assets do app, sem service worker: o jogo roda embutido e offline,
+// só /api/ (ranking/duelos) vai para a rede.
+tasks.register('prepareSiteAssets', Copy) {
+    from(siteDir) {
+        exclude 'sw.js', '_routes.json', '_worker.js'
+    }
+    into(assetsGerados)
+    doLast {
+        def index = assetsGerados.get().file('index.html').asFile
+        if (!index.exists()) {
+            throw new GradleException('site/index.html não existe: rode node build.cjs e node modern.cjs antes do Gradle.')
+        }
+        index.text = index.text.replace("if('serviceWorker' in navigator", 'if(false')
+    }
+}
+
+android {
+    namespace 'br.fonseca.perguntadosdbv'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'br.fonseca.perguntadosdbv'
+        minSdk 26
+        targetSdk 36
+        versionCode versao.versionCode as int
+        versionName versao.versionName as String
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_PATH')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = [assetsGerados]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn 'prepareSiteAssets' }
