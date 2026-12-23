@@ -1,3 +1,6 @@
+// Perguntas de múltipla escolha são os primeiros índices do banco gerado
+// (mastros/encaixe entram depois). verifyQuestions.cjs confere este número.
+const MC_QUESTIONS=204
 const res=(body,status=200)=>Response.json({...body,now:Date.now()},{status,headers:{'Cache-Control':'no-store'}})
 const fail=(error,status=400)=>res({error},status)
 function mix(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -22,7 +25,7 @@ export async function onRequestPost({request,env}){
    if(!letters.length){letters=mix([0,1,2,3]);if(letters[3]===last)letters.reverse()}
    const a=mix([1,2,3]);last=letters.pop();a.splice(last,0,0);return a
   }
-  const state={n,p:[player(key,me)],target:to??null,index:0,deck:mix(Array.from({length:168},(_,i)=>i)).slice(0,n).map(q=>[q,options()])}
+  const state={n,p:[player(key,me)],target:to??null,index:0,deck:mix(Array.from({length:MC_QUESTIONS},(_,i)=>i)).slice(0,n).map(q=>[q,options()])}
   await db.prepare('DELETE FROM duels WHERE expires<?').bind(now).run()
   const created=await db.prepare('INSERT OR IGNORE INTO duels(code,state,target,expires) VALUES(?,?,?,?)').bind(pin,JSON.stringify(state),to??null,now+600000).run()
   return created.meta.changes?res({code:pin}):fail('Crie outra sala')
@@ -64,7 +67,8 @@ export async function onRequestPost({request,env}){
    if(!w.meta.changes)continue
   }
   if(s.done){
-   const inserts=s.p.filter(a=>a.id!==null).map(a=>db.prepare('INSERT OR IGNORE INTO games(id,player,points,ok,n) VALUES(?,?,?,?,?)').bind(a.uuid,a.id,a.points,a.ok,s.n))
+   // Mesmo teto diário do ranking solo: duelo acima do teto não grava pontos.
+   const inserts=s.p.filter(a=>a.id!==null).map(a=>db.prepare('INSERT INTO games(id,player,points,ok,n) SELECT ?,?,?,?,? WHERE (SELECT COALESCE(SUM(n),0) FROM games WHERE player=? AND created>unixepoch()-86400)+?<=600 ON CONFLICT(id) DO NOTHING').bind(a.uuid,a.id,a.points,a.ok,s.n,a.id,s.n))
    if(inserts.length)await db.batch(inserts)
   }
   return res({side,code,n:s.n,index:s.index,start:s.start,end:s.end,done:s.done,card:s.start?s.deck[s.index]:null,p:s.p.map((a,i)=>({id:a.id,points:a.points,ok:a.ok,ready:a.answer!==null,answer:i===side?a.answer:null}))})
