@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  build-publico:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verificar perguntas e ranking
+        run: |
+          node verifyQuestions.cjs
+          node verifyRanking.cjs
+      - name: Build público (sem lista do clube, sem deploy)
+        env:
+          DBV_PUBLIC: '1'
+        run: |
+          node build.cjs
+          node modern.cjs
+          grep -q Campori site/index.html
+          grep -q Uniforme site/index.html
