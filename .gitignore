@@ -27,3 +27,11 @@ android/*
 !/wrangler.example.jsonc
 !/rounds.js
 !/verifyShared.cjs
+!/package.json
+!/deploy.ps1
+!/deploy.sh
+!/verifyQuestions.cjs
+!/verifyRanking.cjs
+!/.github/
+!/.github/workflows/
+!/.github/workflows/ci.yml
