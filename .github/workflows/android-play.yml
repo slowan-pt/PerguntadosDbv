@@ -1,0 +1,72 @@
+name: Android Play
+# Publica na Google Play quando version.json sobe na main
+# (ou manualmente em Actions > Android Play > Run workflow).
+# Secrets necessários (Settings > Secrets and variables > Actions):
+#   DBV_ROSTER_B64, NOMES_COMPOSTOS_B64,
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON
+on:
+  push:
+    branches: [main]
+    paths: ['version.json']
+  workflow_dispatch:
+concurrency:
+  group: android-play
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar Android SDK e bundletool
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          curl -sL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+      - name: Build do site do clube e verificações
+        env:
+          DBV_ROSTER_B64: ${{ secrets.DBV_ROSTER_B64 }}
+          NOMES_COMPOSTOS_B64: ${{ secrets.NOMES_COMPOSTOS_B64 }}
+        run: |
+          test -n "$DBV_ROSTER_B64" || { echo "::error::Secret DBV_ROSTER_B64 não registrado"; exit 1; }
+          echo "$DBV_ROSTER_B64" | base64 -d > "$RUNNER_TEMP/roster.md"
+          if [ -n "$NOMES_COMPOSTOS_B64" ]; then echo "$NOMES_COMPOSTOS_B64" | base64 -d > .nomes-compostos; fi
+          DBV_ROSTER="$RUNNER_TEMP/roster.md" node build.cjs
+          node modern.cjs
+          node verifyQuestions.cjs
+          node verifyRanking.cjs
+      - name: Gerar AAB assinado
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Secret ANDROID_KEYSTORE_BASE64 não registrado"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.jks"
+          ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload-key.jks" \
+          BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar" \
+          ./scripts/build-aab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PerguntadosDBV-aab
+          path: build/PerguntadosDBV.aab
+      - name: Publicar na Play (produção 100%)
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: br.fonseca.perguntadosdbv
+          releaseFiles: build/PerguntadosDBV.aab
+          track: production
+          status: completed
+          whatsNewDirectory: docs/whatsnew
