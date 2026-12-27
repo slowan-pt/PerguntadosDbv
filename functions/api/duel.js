@@ -67,12 +67,13 @@ export async function onRequestPost({request,env}){
    if(!w.meta.changes)continue
   }
   if(s.done){
-   // Mesmo teto diário do ranking solo: duelo acima do teto não grava pontos.
-   const inserts=s.p.filter(a=>a.id!==null).map(a=>db.prepare('INSERT INTO games(id,player,points,ok,n) SELECT ?,?,?,?,? WHERE (SELECT COALESCE(SUM(n),0) FROM games WHERE player=? AND created>unixepoch()-86400)+?<=600 ON CONFLICT(id) DO NOTHING').bind(a.uuid,a.id,a.points,a.ok,s.n,a.id,s.n))
+   // Duelo calculado pelo servidor: grava inclusive acima do teto solo, de forma idempotente.
+   const inserts=s.p.filter(a=>a.id!==null).map(a=>db.prepare('INSERT INTO games(id,player,points,ok,n) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM ranking_removed WHERE id=?) ON CONFLICT(id) DO NOTHING').bind(a.uuid,a.id,a.points,a.ok,s.n,a.uuid))
    if(inserts.length)await db.batch(inserts)
   }
   return res({side,code,n:s.n,index:s.index,start:s.start,end:s.end,done:s.done,card:s.start?s.deck[s.index]:null,p:s.p.map((a,i)=>({id:a.id,points:a.points,ok:a.ok,ready:a.answer!==null,answer:i===side?a.answer:null}))})
  }
  return fail('Tente novamente',409)
 }
+
 

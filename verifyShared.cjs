@@ -5,7 +5,7 @@ const db=new DatabaseSync(':memory:')
 db.exec(fs.readFileSync('schema.sql','utf8'))
 const env={DB:{prepare(sql){
  const stmt=db.prepare(sql)
- return {bind(...args){return {run:()=>({meta:{changes:Number(stmt.run(...args).changes)}}),first:()=>stmt.get(...args)||null}},all:()=>({results:stmt.all()}),first:()=>stmt.get()||null}
+ return {bind(...args){return {run:()=>({meta:{changes:Number(stmt.run(...args).changes)}}),first:()=>stmt.get(...args)||null,all:()=>({results:stmt.all(...args)})}},all:()=>({results:stmt.all()}),first:()=>stmt.get()||null}
 }}}
 ;(async()=>{
  const {onRequest}=await import('./functions/api/ranking.js')
@@ -46,3 +46,4 @@ const env={DB:{prepare(sql){
  console.log('OK',total.games,total.points)
  }finally{await b.close();db.close()}
 })()
+

@@ -39,8 +39,8 @@ A lista do clube, os links de acesso e as credenciais não fazem parte deste rep
 O ranking é aberto e a seleção do nome não autentica a identidade — é um sistema de honra para incentivar o estudo, não uma competição oficial. Para ninguém estragar a brincadeira, o servidor impõe tetos:
 
 - até **300 perguntas por envio** (o cliente fatia partidas do modo infinito maiores que isso, sem perder pontos);
-- até **600 perguntas por jogador em 24h** e **60 envios por hora** — acima disso a API responde 429 e o aparelho guarda os pontos na fila para enviar depois, sem travar;
-- duelos gravam com o mesmo teto diário (duelo acima do teto joga normalmente, só não soma no ranking).
+- até **2.400 perguntas por jogador em 24h** e **120 envios por hora** — acima disso a API responde 429 e o aparelho guarda os pontos na fila para enviar depois, sem travar;
+- duelos são calculados pelo servidor e entram no ranking mesmo quando o jogador atinge o teto de partidas solo.
 
 Para apagar uma partida poluída, defina o segredo `ADMIN_TOKEN` no projeto Pages (painel do Cloudflare → Settings → Environment variables, ou `npx wrangler pages secret put ADMIN_TOKEN --project-name perguntados-dbv-dsa`) e chame:
 
@@ -49,7 +49,15 @@ curl -X DELETE -H "Authorization: Bearer <ADMIN_TOKEN>" \
   "https://perguntados-dbv-dsa.pages.dev/api/ranking?id=<id-da-partida>"
 ```
 
-O total do jogador é descontado automaticamente. Alternativa pelo console D1: `DELETE FROM games WHERE id='<id-da-partida>';` (o mesmo desconto acontece). Para achar o id, consulte `SELECT * FROM games ORDER BY created DESC;` no console D1.
+O total do jogador é descontado automaticamente e o ID fica bloqueado contra reenvios. Alternativa pelo console D1: `DELETE FROM games WHERE id='<id-da-partida>';` (o mesmo desconto acontece). Para achar o id, consulte `SELECT * FROM games ORDER BY created DESC;` no console D1.
+
+## Atualização de sincronização e recuperação
+
+Antes de publicar esta versão em uma instalação existente, execute **schema.sql** no banco D1 vinculado como DB. O script é aditivo/idempotente (não apaga as tabelas nem os resultados), acrescenta a tabela de IDs removidos e o trigger de moderação. Faça backup e preserve a ordem da lista privada. Não publique uma versão pública sem a lista do clube por cima da instalação atual.
+
+No aparelho original, selecione o nome e abra o jogo. A fila de partidas pendentes é reenviada automaticamente respeitando os limites; erros 409/422 ficam visíveis para revisão e não são marcados como confirmados. Use “Verificar meus envios” para auditar IDs do histórico local. Se partidas anteriormente marcadas como enviadas não estiverem no servidor, o botão de recuperação permite reenviar IDs elegíveis, sem duplicar os já gravados. Confirme com a diretoria antes de recuperar uma partida que possa ter sido moderada antes da migração (não há registro retroativo de exclusões). Partidas antigas sem ID estável, duelos antigos sem ID do servidor e registros removidos antes da atualização exigem revisão manual. Não limpe o armazenamento do aparelho.
+
+Os pontos locais incluem uma partida em andamento; o ranking apresenta somente partidas registradas no servidor. A auditoria é por aparelho, não revela o histórico de outros aparelhos.
 
 ## Android
 
@@ -58,6 +66,7 @@ No Windows com JDK 21, Android SDK 36 e Build Tools 35.0.0, defina ANDROID_HOME 
 ## Testes e créditos
 
 - `node verifyQuestions.cjs` — contagem por categoria, alternativas válidas, duplicadas e o tamanho do baralho do duelo.
+- `node verifySync.cjs` — testa fila, rejeições e recuperação no cliente.
 - `node verifyRanking.cjs` — API de ranking e teto do duelo com D1 mockado (envio normal, n absurdo, teto diário, moderação com/sem token).
 - Com playwright-core e Microsoft Edge instalados, execute node verifyDefault.cjs para verificar a seleção de assuntos e a rolagem, e node verifyShared.cjs para testar a soma entre dois navegadores, importação de partidas antigas, reenvio sem duplicação e exclusão de visitantes em um banco SQLite temporário.
 
@@ -70,3 +79,4 @@ Versão única em `version.json`: subir `versionName`/`versionCode` na main disp
 - **Google Play** (GitHub Actions, `.github/workflows/android-play.yml`): build do site do clube, AAB assinado via `scripts/build-aab.sh` (aapt2 + d8 + bundletool, sem Gradle; projeto Gradle equivalente em `android/`) e publicação em produção 100% pela Play Developer API. Secrets no GitHub: `DBV_ROSTER_B64`, `NOMES_COMPOSTOS_B64`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Package: `br.fonseca.perguntadosdbv`. A chave de upload nunca entra no repo.
 - **App Store** (Codemagic, `codemagic.yaml`, só iOS no Mac do plano grátis): build do site, cópia para `ios/www`, assinatura automática pela integração App Store Connect, IPA e submissão com lançamento após aprovação. Grupo de variáveis `perguntados_dbv` com `DBV_ROSTER_B64` e `NOMES_COMPOSTOS_B64` (Secure). Bundle id: `br.fonseca.perguntadosdbv`.
 - Textos de ficha, classificação, privacidade e checklist da primeira publicação: `docs/lojas.md`. Página de privacidade: `site/privacidade.html` (publicada junto com o site).
+
