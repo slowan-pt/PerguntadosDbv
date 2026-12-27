@@ -5,6 +5,9 @@
 # por engano. Para a versão pública sem cadastro, use DBV_PUBLIC=1 no build.
 set -eu
 cd "$(dirname "$0")"
+# Proteção temporária: esta árvore não contém a versão de produção de 25/12.
+echo "Publicação de produção bloqueada: recupere a versão de 25/12 e valide a regra de 200 perguntas solo/dia, duelos e bônus antes de liberar." >&2
+exit 1
 if [ -z "${DBV_ROSTER:-}" ] || [ ! -f "$DBV_ROSTER" ]; then
   echo "Lista do clube não encontrada. Defina DBV_ROSTER com o arquivo privado da lista." >&2
   exit 1

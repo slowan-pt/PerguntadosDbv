@@ -6,6 +6,8 @@
 param([string]$Roster = "$env:USERPROFILE\Downloads\prompt-codex-perguntados-dbv.md")
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+# Proteção temporária: esta árvore não contém a versão de produção de 25/12.
+throw "Publicação de produção bloqueada: recupere a versão de 25/12 e valide a regra de 200 perguntas solo/dia, duelos e bônus antes de liberar."
 if (-not (Test-Path $Roster)) {
   throw "Lista do clube não encontrada em '$Roster'. Informe -Roster com o arquivo privado da lista."
 }
