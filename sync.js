@@ -15,16 +15,73 @@ function makeUploads(id,player,points,ok,n){
 function pending(){
  const h=read('history',[]);let changed=false;const items=[]
  for(const row of h){
-  if(row.upload&&!row.uploads){row.uploads=row.sent?[]:makeUploads(row.upload.id,row.upload.player,row.upload.points,row.upload.ok,row.upload.n);delete row.upload;changed=true}
-  for(const u of row.uploads||[])if(!u.sent)items.push(u)
+  if(row.upload&&!row.uploads){
+   const old=row.upload
+   row.uploads=row.sent?[{...old,sent:true}]:makeUploads(old.id,old.player,old.points,old.ok,old.n)
+   // Preserva o registro original (inclusive IDs de versões antigas).
+   row.legacyUpload=old;delete row.upload;changed=true
+  }
+  for(const u of row.uploads||[])if(!u.sent&&!u.rejected&&!u.removed&&!u.missing)items.push(u)
  }
  if(changed)save('history',h)
  return items
 }
-function markSent(id){
+function updateUpload(id,changes){
  const h=read('history',[])
- for(const row of h)for(const u of row.uploads||[])if(u.id===id)u.sent=true
+ for(const row of h)for(const u of row.uploads||[])if(u.id===id)Object.assign(u,changes)
  save('history',h)
+}
+function markSent(id){updateUpload(id,{sent:true,rejected:false,missing:false,confirmed:true})}
+function localUploads(player){
+ pending() // migra os registros antigos sem apagar os IDs
+ return read('history',[]).flatMap(r=>r.uploads||[]).filter(u=>u.player===player)
+}
+function auditCounts(player){
+ const rows=localUploads(player),sum=a=>a.reduce((n,u)=>n+(Number(u.points)||0),0)
+ return {pending:sum(rows.filter(u=>!u.sent&&!u.rejected&&!u.removed&&!u.missing)),
+  missing:sum(rows.filter(u=>u.missing&&!u.removed)),rejected:sum(rows.filter(u=>u.rejected&&!u.removed)),
+  unverified:sum(rows.filter(u=>u.sent&&!u.confirmed&&!u.removed&&!u.missing))}
+}
+const auditedPlayers=new Set()
+async function auditLocal(player){
+ if(player<0)return
+ const rows=localUploads(player).filter(u=>u.sent||u.rejected||u.missing)
+ for(let i=0;i<rows.length;i+=20){
+  const chunk=rows.slice(i,i+20)
+  const res=await fetch('/api/ranking',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({player,audit:chunk.map(u=>u.id)}),signal:AbortSignal.timeout(12000)})
+  if(!res.ok)throw Error('audit')
+  const result=await res.json()
+  if(!Array.isArray(result.confirmed)||!Array.isArray(result.removed))throw Error('audit')
+  for(const u of chunk){
+   if(result.removed.includes(u.id))updateUpload(u.id,{removed:true,missing:false,confirmed:false,sent:false,rejected:false})
+   else if(result.confirmed.includes(u.id))markSent(u.id)
+   else updateUpload(u.id,{sent:false,confirmed:false,missing:!u.rejected})
+  }
+ }
+ auditedPlayers.add(player)
+}
+function renderAudit(){
+ const node=$('rankingAudit'),player=myId()
+ if(!node||player<0)return
+ const a=auditCounts(player)
+ node.innerHTML='<p>Fila deste aparelho: <strong>'+a.pending+' pontos</strong> · Não localizados no servidor: <strong>'+a.missing+'</strong> · Rejeitados: <strong>'+a.rejected+'</strong> · A verificar: '+a.unverified+'</p>'+
+ btn('Verificar meus envios','refreshAudit()')+
+ (a.missing?btn('Reenviar partidas não localizadas','recoverMissing()'):'')
+}
+async function refreshAudit(){
+ if(syncing)return
+ auditedPlayers.delete(myId())
+ await syncClub()
+}
+async function recoverMissing(){
+ if(syncing||myId()<0)return
+ const player=myId()
+ const missing=localUploads(player).filter(u=>u.missing&&!u.removed&&Number.isInteger(u.n)&&u.n>=1&&u.n<=300)
+ if(!missing.length){alert('Nenhuma partida elegível para reenvio. Solicite revisão à diretoria.');return}
+ if(!confirm('Reenviar '+missing.length+' partida(s) não localizadas? Se algum resultado foi removido pela diretoria antes desta atualização, consulte-a primeiro.'))return
+ for(const u of missing)updateUpload(u.id,{missing:false,sent:false,confirmed:false})
+ await syncClub()
 }
 function cloudBoard(){
  const byPlayer=(clubData?.rows||[]).map(row=>({...row,...roster[row.player],me:row.player===myId()}))
@@ -46,8 +103,9 @@ function redrawClub(){
  if(summary){
   const row=clubData?.rows.find(x=>x.player===myId())
   const total=row?row.points+' pontos · '+rankNumber(clubData.rows,row)+'ª posição · '+row.games+' partida'+(row.games===1?'':'s'):clubData?'0 pontos · Nenhuma partida sincronizada':'Consultando ranking…'
-  summary.textContent=total+(pending().length?' · Sincronização pendente':clubStatus.includes('Falha')||clubStatus.includes('Sem internet')?' · Sem conexão':'')
+  summary.textContent='Ranking do clube: '+total+(pending().length?' · Sincronização pendente':clubStatus.includes('Falha')||clubStatus.includes('Sem internet')?' · Sem conexão':'')
  }
+ renderAudit()
  document.getElementById('resultSpeech')?.update?.()
  if($('clubView')&&$('rank'))$('rank').innerHTML=cloudBoard()
  if($('sendState'))$('sendState').textContent=clubStatus+(pending().length?' · '+pending().length+' a enviar':'')
@@ -55,27 +113,29 @@ function redrawClub(){
 async function syncClub(){
  if(!roster.length||syncing)return
  syncing=true;clubStatus='Sincronizando…';redrawClub()
- let capped=false
+ let capped=false;const deferred=new Set(),blockedPlayers=new Set()
  try{
  do{
- const item=pending()[0]
+ const item=pending().find(u=>!deferred.has(u.id)&&!blockedPlayers.has(u.player))
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000)
  try{
- const res=await fetch('/api/ranking',{cache:'no-store',method:item?'POST':'GET',headers:{'Content-Type':'application/json'},body:item?JSON.stringify(item):undefined,signal:controller.signal})
+ const res=await fetch('/api/ranking',{cache:'no-store',method:item?'POST':'GET',headers:{'Content-Type':'application/json'},body:item?JSON.stringify({id:item.id,player:item.player,points:item.points,ok:item.ok,n:item.n}):undefined,signal:controller.signal})
  if(res.status===429){
   // Teto diário: mantém o item na fila para enviar depois, sem travar o resto.
   const data=await res.json().catch(()=>null)
   if(Array.isArray(data?.rows)){clubData={time:Date.now(),rows:data.rows};save('cloud',clubData)}
-  capped=true;break
+  capped=true;if(item){blockedPlayers.add(item.player);continue}break
  }
- if(res.status===422&&item){markSent(item.id);continue}
+ if(item&&[409,422].includes(res.status)){updateUpload(item.id,{rejected:true,sent:false,confirmed:false});deferred.add(item.id);continue}
+ if(item&&res.status===410){updateUpload(item.id,{removed:true,sent:false,confirmed:false});deferred.add(item.id);continue}
  if(!res.ok)throw Error('sync')
  const rows=await res.json()
  if(!Array.isArray(rows))throw Error('sync')
  clubData={time:Date.now(),rows};save('cloud',clubData)
- if(item){markSent(item.id);if(pending()[0]?.id===item.id)throw Error('storage')}
+ if(item){markSent(item.id);if(pending().some(u=>u.id===item.id))throw Error('storage')}else break
  }finally{clearTimeout(timeout)}
- }while(pending().length)
+ }while(pending().some(u=>!deferred.has(u.id)&&!blockedPlayers.has(u.player)))
+ const player=myId();if(player>=0&&!auditedPlayers.has(player))await auditLocal(player)
  clubStatus=capped?'Limite diário do ranking atingido. Seus pontos ficam guardados neste aparelho e serão enviados depois.':'Ranking sincronizado'
  }catch{clubStatus=navigator.onLine?'Falha ao sincronizar. Nova tentativa automática.':'Sem internet · dados deste aparelho'}
  finally{syncing=false;redrawClub()}
@@ -102,3 +162,4 @@ function importSoloScores(player){
  }
  if(changed)save('history',history)
 }
+

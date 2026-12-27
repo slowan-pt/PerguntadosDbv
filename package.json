@@ -5,7 +5,8 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node build.cjs && node modern.cjs",
-    "verify": "node verifyQuestions.cjs && node verifyRanking.cjs",
+    "verify": "node verifyQuestions.cjs && node verifyRanking.cjs && node verifySync.cjs",
     "deploy": "powershell -ExecutionPolicy Bypass -File ./deploy.ps1"
   }
 }
+

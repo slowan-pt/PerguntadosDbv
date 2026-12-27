@@ -8,3 +8,10 @@ CREATE TRIGGER IF NOT EXISTS untally AFTER DELETE ON games BEGIN
 UPDATE totals SET points=points-old.points,ok=ok-old.ok,n=n-old.n,games=games-1 WHERE player=old.player;
 DELETE FROM totals WHERE player=old.player AND games=0;
 END;
+
+
+-- IDs moderados não podem voltar ao ranking por reenvio.
+CREATE TABLE IF NOT EXISTS ranking_removed (id TEXT PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS ranking_removed_record AFTER DELETE ON games BEGIN
+INSERT OR IGNORE INTO ranking_removed(id) VALUES(old.id);
+END;

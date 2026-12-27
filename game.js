@@ -35,7 +35,7 @@ function setup(){
  const saved=savedRound()
  ui.innerHTML='<small>'+badges[unit]+' '+esc(profile.name)+'</small><h1>Monte sua partida</h1><div id="inbox"></div>'+
  (saved?.person.name===profile.name&&saved.person.unit===unit?btn('Continuar partida salva','resume()','primary'):'')+
- (myId()>=0?'<p id="sharedScore" role="status"></p>':'')+playerStats(saved)+topicMenu()+'<h3>Quantas perguntas?</h3><div class="chips">'+[5,10,20,30,0].map(n=>btn(n||'∞','setQty('+n+')',qty===n?'sel':'')).join('')+'</div>'+'<div class="playModes">'+btn('▶ Jogar sozinho','launch()','primary')+btn('⚡ Desafiar amigos','challenge()','fight')+'</div>'+btn('← Trocar jogador','selectUnit(unit)')
+ (myId()>=0?'<p id="sharedScore" role="status"></p><div id="rankingAudit"></div>':'')+playerStats(saved)+topicMenu()+'<h3>Quantas perguntas?</h3><div class="chips">'+[5,10,20,30,0].map(n=>btn(n||'∞','setQty('+n+')',qty===n?'sel':'')).join('')+'</div>'+'<div class="playModes">'+btn('▶ Jogar sozinho','launch()','primary')+btn('⚡ Desafiar amigos','challenge()','fight')+'</div>'+btn('← Trocar jogador','selectUnit(unit)')
  if(myId()>=0){redrawClub();syncClub()}
  inbox()
 }
@@ -55,7 +55,7 @@ function setQty(i){
  guideDown(ui.querySelector('.playModes'))
 }
 function launch(){
- const existing=savedRound();if(existing)archiveRound(existing)
+ const existing=savedRound();if(existing&&!archiveRound(existing))return
  page('intro');const token=epoch
  ui.innerHTML='<div class="spin">★</div><h1>'+esc(cat)+'</h1><p>Prepare-se!</p>'
  setTimeout(()=>{if(epoch===token)play()},1500)
@@ -173,4 +173,5 @@ async function sendAnswer(choice){
  try{const x=await api('answer',{code:room.code,round:room.index,choice});if(token===epoch&&x.now>=room.now){room=x;tick()}}
  catch{if(token===epoch)$('actions').textContent='Falha na conexão. Toque de novo.'}finally{sending=false}
 }
+
 
