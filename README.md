@@ -16,7 +16,13 @@ npx --yes serve site
 
 No PowerShell, defina a variável antes: `$env:DBV_PUBLIC='1'` ou `$env:DBV_ROSTER='C:\caminho\lista.md'`. Abra o endereço local indicado no terminal. O progresso individual é salvo no navegador. Os recursos online dependem do serviço do clube.
 
-## Publicar (um comando)
+## Atenção: preservação da versão de produção (25/12/2026)
+
+**Não publique este snapshot por cima do Cloudflare em funcionamento.** O código em produção de 25/12 contém regras posteriores à versão originalmente enviada ao GitHub. Os scripts de publicação estão temporariamente bloqueados até que essa versão seja reconciliada e testada.
+
+Regras de produção aprovadas: 200 perguntas solo pontuadas por dia (renovação à meia-noite), excedente como treino sem pontos de ranking, máximo de 10 duelos pontuados por dia contra a mesma pessoa e bônus único de 5.000 pontos pelo domínio de todos os desafios. O perfil deve diferenciar o total oficial do progresso de treino e da sincronização pendente. Não repasse pontos de treino ou resultados já contabilizados; só recupere partidas comprovadamente elegíveis e não registradas, respeitando a data original e mantendo a idempotência. Preserve os dados locais e a base D1, inclusive tabelas de domínio e limites. Os tetos de 2.400 perguntas descritos abaixo pertencem à tentativa de recuperação nesta árvore e **não constituem a regra aprovada para publicação**.
+
+## Publicar (um comando; temporariamente bloqueado)
 
 No PC do clube, com a lista em `Downloads\prompt-codex-perguntados-dbv.md` (ou informe `-Roster`):
 
@@ -34,7 +40,7 @@ A lista do clube, os links de acesso e as credenciais não fazem parte deste rep
 
 **Não reordene a lista.** O jogador é identificado pela posição (0–45) no arquivo; reordenar, inserir ou remover alguém no meio remapa o histórico de ranking e duelos para outra pessoa. Acrescente gente nova só no fim, ou migre o banco junto.
 
-## Ranking: tetos e moderação
+## Ranking: tetos e moderação (snapshot anterior, não publicar)
 
 O ranking é aberto e a seleção do nome não autentica a identidade — é um sistema de honra para incentivar o estudo, não uma competição oficial. Para ninguém estragar a brincadeira, o servidor impõe tetos:
 
@@ -51,7 +57,7 @@ curl -X DELETE -H "Authorization: Bearer <ADMIN_TOKEN>" \
 
 O total do jogador é descontado automaticamente e o ID fica bloqueado contra reenvios. Alternativa pelo console D1: `DELETE FROM games WHERE id='<id-da-partida>';` (o mesmo desconto acontece). Para achar o id, consulte `SELECT * FROM games ORDER BY created DESC;` no console D1.
 
-## Atualização de sincronização e recuperação
+## Atualização de sincronização e recuperação (experimental, não aplicar à produção)
 
 Antes de publicar esta versão em uma instalação existente, execute **schema.sql** no banco D1 vinculado como DB. O script é aditivo/idempotente (não apaga as tabelas nem os resultados), acrescenta a tabela de IDs removidos e o trigger de moderação. Faça backup e preserve a ordem da lista privada. Não publique uma versão pública sem a lista do clube por cima da instalação atual.
 
