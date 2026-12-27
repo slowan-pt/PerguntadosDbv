@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+const file=new URL('./_worker.js',import.meta.url);
+const source=readFileSync(file,'utf8');
+const {default:worker,patchHTML}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const patches=Function('return '+source.match(/const PATCHES = (\[[\s\S]+?\n\]);/)[1])();
+const fixture=patches.map(([from])=>from).join('\n');
+const result=patchHTML(fixture);
+assert.ok(result);
+for(const [,to] of patches)assert.ok(result.includes(to));
+assert.equal(patchHTML(fixture+'\n'+patches[0][0]),null);
+assert.equal(patchHTML('unexpected HTML'),null);
+let requests=[];
+globalThis.fetch=async req=>{
+ requests.push(req);
+ return new Response(JSON.stringify({rows:[{player:21,points:102139}],soloLimit:200}),{headers:{'content-type':'application/json'}});
+};
+const preview='https://correcao-pontos.perguntados-dbv-dsa.pages.dev';
+let response=await worker.fetch(new Request(preview+'/api/ranking?player=21'));
+assert.equal((await response.json()).rows[0].points,102139);
+assert.equal(requests[0].url,'https://2929e6ab.perguntados-dbv-dsa.pages.dev/api/ranking?player=21');
+response=await worker.fetch(new Request(preview+'/api/ranking',{method:'POST',body:'{}'}));
+assert.equal(response.status,403);
+assert.equal(requests.length,1);
+globalThis.fetch=async req=>{
+ assert.equal(req.url,'https://2929e6ab.perguntados-dbv-dsa.pages.dev/');
+ return new Response(fixture,{headers:{'content-type':'text/html','etag':'old'}});
+};
+response=await worker.fetch(new Request(preview+'/'));
+assert.equal(response.headers.get('x-dbv-score-hotfix'),'active');
+assert.equal(response.headers.get('etag'),null);
+assert.equal(await response.text(),result);
+console.log('OK: patch completo, fallback, consulta ao upstream, prévia sem mutações e cache.');
